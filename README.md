@@ -6,13 +6,13 @@ Brightness needs [PanelFirmware](https://github.com/magnaprog/PanelFirmware) and
 
 ## Install
 
-Build both apps with Apple's command line tools:
+Download the installer from [Releases](https://github.com/magnaprog/ScreenPadWorkspace/releases) and open it. It is not signed with an Apple developer account, so macOS blocks it the first time. To allow it, choose **Open Anyway** in System Settings, Privacy & Security.
 
-```sh
-bash build.sh
-```
+Both apps go to the Applications folder. If you built them yourself before, delete those copies in `~/Applications` first. To start one at login, add it in System Settings, General, Login Items. To remove one, quit and delete it.
 
-They go to `~/Applications`. To start one at login, add it in System Settings, General, Login Items. To remove one, quit and delete it.
+## Build
+
+`bash build.sh` builds both apps with Apple's command line tools (Swift 5.9 or later) and puts them into `~/Applications`. `bash package.sh` makes the installer.
 
 ## First start
 
