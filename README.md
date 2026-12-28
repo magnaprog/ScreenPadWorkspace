@@ -4,13 +4,15 @@
 
 Brightness needs [PanelFirmware](https://github.com/magnaprog/PanelFirmware) and the fans need [FanControl](https://github.com/magnaprog/FanControl). Both are part of the [UX582 EFI](https://github.com/magnaprog/ASUS-ZenBook-Pro-Duo-15-OLED-UX582-Hackintosh). The rest works without it.
 
-## Build
+## Install
+
+Build both apps with Apple's command line tools:
 
 ```sh
 bash build.sh
 ```
 
-This puts both apps into `~/Applications`. To start one at login, add it in System Settings, General, Login Items.
+They go to `~/Applications`. To start one at login, add it in System Settings, General, Login Items. To remove one, quit and delete it.
 
 ## First start
 
@@ -50,10 +52,7 @@ Drop zones for dragged windows are there too. Halves, two thirds, and full width
 
 ## Touch Bar
 
-The strip can hold the real Touch Bar of macOS. It has two parts:
-
-- **Left:** buttons of the app in front, if the app offers any.
-- **Right:** the Control Strip, the same in every app. While something plays, such as a YouTube video, macOS adds a button there for the player.
+The strip can hold the real Touch Bar of macOS. On the left are buttons of the app in front, if it offers any. On the right is the Control Strip, the same in every app. While something plays, macOS adds a button there for the player.
 
 By default, the Control Strip has brightness, volume, and mute, which the laptop's keys already do. These commands put media keys and Mission Control there instead:
 
@@ -82,6 +81,6 @@ Choose Quiet, Standard, Performance, Full speed, or Custom. For Custom, drag the
 - The Touch Bar uses private functions of macOS and can stop working after an update.
 - Tested on macOS 13.7.8 and 26.7.5 on one laptop.
 
-## License
+## License and disclaimer
 
-[GNU GPL v3](LICENSE)
+[GNU GPL v3](LICENSE), without any warranty. You use it at your own risk. This is an independent project, which ASUS and Apple did not make or approve.
