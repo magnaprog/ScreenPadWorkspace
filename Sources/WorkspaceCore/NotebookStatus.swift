@@ -10,29 +10,32 @@ import IOKit
 public enum NotebookStatus {
     #if os(macOS)
     public static func current() -> [String] {
-        lines(smc: service("AsusSMC"), core: service("DuoLink"), touch: service("DuoLinkTouch"))
+        lines(smc: service("AsusSMC"), core: service("DuoLink"), touch: service("DuoLinkTouch"),
+              panels: services("VoodooI2CTouchscreenHIDEventDriver", limit: 2))
             + [batteryStatus(service("AppleSmartBattery"))]
     }
 
     private static func service(_ name: String) -> [String: Any] {
+        services(name, limit: 1).first ?? [:]
+    }
+
+    private static func services(_ name: String, limit: Int) -> [[String: Any]] {
         var iterator: io_iterator_t = 0
         guard let match = IOServiceMatching(name),
             IOServiceGetMatchingServices(kIOMainPortDefault, match, &iterator) == KERN_SUCCESS
-        else { return [:] }
+        else { return [] }
         defer { IOObjectRelease(iterator) }
-        let entry = IOIteratorNext(iterator)
-        guard entry != 0 else { return [:] }
-        defer { IOObjectRelease(entry) }
-        let extra = IOIteratorNext(iterator)
-        if extra != 0 {
-            IOObjectRelease(extra)
-            return [:]
+        var found: [[String: Any]] = []
+        while true {
+            let entry = IOIteratorNext(iterator)
+            if entry == 0 { return IOIteratorIsValid(iterator) != 0 ? found : [] }
+            defer { IOObjectRelease(entry) }
+            var values: Unmanaged<CFMutableDictionary>?
+            guard found.count < limit, IORegistryEntryCreateCFProperties(entry, &values, nil, 0) == KERN_SUCCESS,
+                let properties = values?.takeRetainedValue() as? [String: Any]
+            else { return [] }
+            found.append(properties)
         }
-        var values: Unmanaged<CFMutableDictionary>?
-        guard IORegistryEntryCreateCFProperties(entry, &values, nil, 0) == KERN_SUCCESS,
-            let properties = values?.takeRetainedValue() as? [String: Any], IOIteratorIsValid(iterator) != 0
-        else { return [:] }
-        return properties
     }
     #endif
 
@@ -60,7 +63,27 @@ public enum NotebookStatus {
         return "Battery: \(remaining)/\(full), charging flag: \(charging)"
     }
 
-    static func lines(smc: [String: Any], core: [String: Any], touch: [String: Any]) -> [String] {
+    private static func panelReports(_ panels: [[String: Any]]) -> [String] {
+        ["ScreenPad", "main"].compactMap { role in
+            let matches = panels.filter { $0["TouchMappingRole"] as? String == role }
+            if role == "main" && matches.isEmpty { return nil } // The main digitizer is optional.
+            let name = role == "main" ? "Main screen" : "ScreenPad"
+            guard matches.count == 1, let panel = matches.first,
+                panel["TouchMappingBackend"] as? String == "stock-native-routes",
+                number(panel["TouchMappingRevision"], max: 4) == 4
+            else { return "\(name) touch: route not confirmed" }
+            if panel["TouchMappingStatus"] as? String == "ambiguous-display" {
+                return "\(name) touch: ambiguous display"
+            }
+            guard let finger = number(panel["TouchMappingTouchReports"], max: Int.max),
+                let pen = number(panel["TouchMappingPenReports"], max: Int.max),
+                let moves = number(panel["TouchMappingRepositions"], max: Int.max)
+            else { return "\(name): no report sample" }
+            return "\(name) sample: \(finger) touch, \(pen) pen, \(moves) repositions"
+        }
+    }
+
+    static func lines(smc: [String: Any], core: [String: Any], touch: [String: Any], panels: [[String: Any]] = []) -> [String] {
         var result: [String] = []
         if smc["AsusSMC-Version"] as? String == "1.5.2" {
             if flag(smc["ScreenPadSupported"]) == true, let on = flag(smc["ScreenPadEnabled"]) {
@@ -68,6 +91,15 @@ public enum NotebookStatus {
                 result.append(on ? "ScreenPad: on, brightness \(level)" : "ScreenPad: off")
             } else {
                 result.append("ScreenPad: unknown")
+            }
+            if let locked = flag(smc["FnLock"]) {
+                result.append(locked ? "Fn Lock: on" : "Fn Lock: off")
+            }
+            if let enabled = flag(smc["IsTouchpadEnabled"]) {
+                result.append(enabled ? "AsusSMC trackpad: enabled" : "AsusSMC trackpad: disabled")
+            }
+            if let conservative = flag(smc["BatteryConservativeMode"]) {
+                result.append("Last charge limit request: " + (conservative ? "80%" : "100%"))
             }
             if flag(smc["FanECReady"]) == false {
                 result.append("Fan controller: not ready")
@@ -98,6 +130,7 @@ public enum NotebookStatus {
             && touch["TouchMappingBackend"] as? String == "stock-native-routes"
             && flag(touch["CallbacksRegistered"]) == true && touch["NotificationStatus"] as? String == "registered"
             && flag(touch["TouchscreenNotifierRegistered"]) == true && flag(touch["TouchpadNotifierRegistered"]) == true
-        return result + [ready ? "DuoLink: input hooks registered" : "DuoLink: input hooks not confirmed"]
+        guard ready else { return result + ["DuoLink: input hooks not confirmed"] }
+        return result + ["DuoLink: input hooks registered"] + panelReports(panels)
     }
 }

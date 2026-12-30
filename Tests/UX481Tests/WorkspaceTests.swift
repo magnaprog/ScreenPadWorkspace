@@ -125,6 +125,29 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(NotebookStatus.batteryStatus([:]), "Battery: unknown")
     }
 
+    func testAsusHotkeyState() {
+        var smc: [String: Any] = ["AsusSMC-Version": "1.5.2"]
+        func report() -> [String] { NotebookStatus.lines(smc: smc, core: [:], touch: [:]) }
+        let absent = report()
+        for value in [0, 1, "false", NSNull()] as [Any] {
+            smc["FnLock"] = value
+            smc["IsTouchpadEnabled"] = value
+            smc["BatteryConservativeMode"] = value
+            XCTAssertEqual(report(), absent)
+        }
+        for enabled in [false, true] {
+            smc["FnLock"] = enabled
+            smc["IsTouchpadEnabled"] = enabled
+            smc["BatteryConservativeMode"] = enabled
+            let lines = report()
+            XCTAssertTrue(lines.contains(enabled ? "Fn Lock: on" : "Fn Lock: off"))
+            XCTAssertTrue(lines.contains(enabled ? "AsusSMC trackpad: enabled" : "AsusSMC trackpad: disabled"))
+            XCTAssertTrue(lines.contains(enabled ? "Last charge limit request: 80%" : "Last charge limit request: 100%"))
+        }
+        smc["AsusSMC-Version"] = "1.5.1"
+        XCTAssertEqual(report(), NotebookStatus.lines(smc: [:], core: [:], touch: [:]))
+    }
+
     func testDriverStatus() {
         var smc: [String: Any] = ["AsusSMC-Version": "1.5.2", "FanCount": 2, "FanSpeedMethod": "RTAH",
             "FanMode": 1, "FanControlSupported": true, "Fan0RPM": 0, "Fan1RPM": 3650,
@@ -135,9 +158,32 @@ final class WorkspaceTests: XCTestCase {
         var touch: [String: Any] = ["VersionInfo": "1.1.0", "TouchMappingBackend": "stock-native-routes",
             "CallbacksRegistered": true, "NotificationStatus": "registered",
             "TouchscreenNotifierRegistered": true, "TouchpadNotifierRegistered": true]
-        func report() -> [String] { NotebookStatus.lines(smc: smc, core: core, touch: touch) }
+        var panels: [[String: Any]] = []
+        func report() -> [String] { NotebookStatus.lines(smc: smc, core: core, touch: touch, panels: panels) }
         XCTAssertEqual(report(), ["ScreenPad: on, brightness 0/255", "Last fan request: Full Speed",
-                                  "Fan 1: 0 RPM", "Fan 2: 3650 RPM", "DuoLink: input hooks registered"])
+                                  "Fan 1: 0 RPM", "Fan 2: 3650 RPM", "DuoLink: input hooks registered",
+                                  "ScreenPad touch: route not confirmed"])
+        let pad: [String: Any] = ["TouchMappingRole": "ScreenPad", "TouchMappingBackend": "stock-native-routes",
+            "TouchMappingRevision": 4, "TouchMappingTouchReports": 63, "TouchMappingPenReports": 1,
+            "TouchMappingRepositions": 4, "TouchMappingLastX": 123456]
+        panels = [pad]
+        let sample = "ScreenPad sample: 63 touch, 1 pen, 4 repositions"
+        XCTAssertEqual(report().last, sample)
+        XCTAssertFalse(report().joined().contains("123456"))
+        panels = [pad, pad]
+        XCTAssertEqual(report().last, "ScreenPad touch: route not confirmed")
+        panels[0]["TouchMappingRole"] = "main"
+        panels[0]["TouchMappingPenReports"] = 0
+        panels[0]["TouchMappingTouchReports"] = 64
+        XCTAssertEqual(Array(report().suffix(2)), [sample, "Main screen sample: 64 touch, 0 pen, 4 repositions"])
+        for invalid in [true, -1, 1.0, UInt64.max, "1"] as [Any] {
+            panels[0]["TouchMappingPenReports"] = invalid
+            XCTAssertEqual(report().last, "Main screen: no report sample")
+        }
+        panels[0]["TouchMappingStatus"] = "ambiguous-display"
+        XCTAssertEqual(report().last, "Main screen touch: ambiguous display")
+        panels[0]["TouchMappingRevision"] = 3
+        XCTAssertEqual(report().last, "Main screen touch: route not confirmed")
         smc["ScreenPadEnabled"] = false
         smc["FanECReady"] = false
         smc["Fan0RPM"] = true
