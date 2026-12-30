@@ -109,20 +109,48 @@ final class WorkspaceTests: XCTestCase {
     func testBatterySnapshot() {
         var sample: [String: Any] = ["BatteryInstalled": true, "CurrentCapacity": 64013,
                                      "MaxCapacity": 80000, "IsCharging": false]
-        func report() -> String { NotebookStatus.batteryStatus(sample) }
-        XCTAssertEqual(report(), "Battery: 64013/80000, charging flag: off")
+        func report() -> [String] { NotebookStatus.batteryStatus(sample) }
+        XCTAssertEqual(report(), ["Battery: 64013/80000 (80%), charging flag: off"])
         sample["IsCharging"] = 1
-        XCTAssertEqual(report(), "Battery: 64013/80000, charging flag: unknown")
+        XCTAssertEqual(report(), ["Battery: 64013/80000 (80%), charging flag: unknown"])
         for invalid in [false, -1, 80001, UInt64.max, 80.0, "80"] as [Any] {
             sample["CurrentCapacity"] = invalid
-            XCTAssertEqual(report(), "Battery: capacity unknown")
+            XCTAssertEqual(report(), ["Battery: capacity unknown, charging flag: unknown"])
         }
         sample["CurrentCapacity"] = 0
+        XCTAssertEqual(report(), ["Battery: 0/80000 (0%), charging flag: unknown"])
         sample["MaxCapacity"] = 0
-        XCTAssertEqual(report(), "Battery: capacity unknown")
+        XCTAssertEqual(report(), ["Battery: capacity unknown, charging flag: unknown"])
         sample["BatteryInstalled"] = false
-        XCTAssertEqual(report(), "Battery: not installed")
-        XCTAssertEqual(NotebookStatus.batteryStatus([:]), "Battery: unknown")
+        XCTAssertEqual(report(), ["Battery: not installed"])
+        XCTAssertEqual(NotebookStatus.batteryStatus([:]), ["Battery: unknown"])
+    }
+
+    func testExternalPowerAndCurrent() {
+        var sample: [String: Any] = ["BatteryInstalled": true, "IsCharging": false,
+            "ExternalConnected": true, "ExternalChargeCapable": true, "Amperage": -375]
+        func report() -> [String] { NotebookStatus.batteryStatus(sample) }
+        let negative = ["Battery: capacity unknown, charging flag: off",
+                        "External power: connected, charge capable", "Reported battery current: -375 mA"]
+        XCTAssertEqual(report(), negative)
+        sample["Amperage"] = UInt32(bitPattern: -375)
+        XCTAssertEqual(report(), negative)
+        sample["ExternalChargeCapable"] = false
+        sample["Amperage"] = 0
+        XCTAssertEqual(report().last, "Reported battery current: 0 mA")
+        XCTAssertEqual(report()[1], "External power: connected, not charge capable")
+        sample["ExternalConnected"] = false
+        sample["Amperage"] = 450
+        XCTAssertEqual(report()[1], "External power: disconnected")
+        XCTAssertEqual(report().last, "Reported battery current: 450 mA")
+        sample["ExternalConnected"] = 1
+        for invalid in [false, "12", -32769, 32768, UInt64.max, UInt64(UInt32.max) + 1, 3.5] as [Any] {
+            sample["Amperage"] = invalid
+            XCTAssertEqual(report(), [negative[0]])
+        }
+        sample["Amperage"] = 250
+        sample["BatteryInstalled"] = false
+        XCTAssertEqual(report(), ["Battery: not installed"])
     }
 
     func testAsusHotkeyState() {

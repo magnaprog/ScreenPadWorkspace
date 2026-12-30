@@ -24,6 +24,8 @@ Pairing requires a CMN14D5 main screen (1920x1080, FB0) and a BOE087F ScreenPad 
 
 For a touch check, open Notebook status before and after using a finger or pen on each screen. [DuoLinkTouch](https://github.com/Qonfused/DuoLink/blob/3e39ccca0662b37e838a40aa0d5dbe1bb84b8d68/src/touch/touchscreen.cpp#L231-L262) publishes the first report and updates the counts every 64 reports. These are reports, not individual taps. The main screen line is optional. The app does not open a HID device or print touch coordinates.
 
+The battery line keeps the original capacity values next to the rounded percentage. External power, the adapter's charging capability, the charging flag and signed current are separate [macOS reports](https://github.com/apple-oss-distributions/xnu/blob/ac9718fb1af618d5ce8678d0dc6e8a58f252216f/iokit/IOKit/pwr_mgt/IOPMPowerSource.h#L66-L115). [SMCBatteryManager](https://github.com/acidanthera/VirtualSMC/blob/1.3.8/Sensors/SMCBatteryManager/ACPIBattery.cpp#L303-L327) can estimate the rate. A single reading is not a charging test. The menu and command never change the battery policy.
+
 The UX582 brightness, fan, camera, dedicated swap key and login features below do not apply. Use the optional Control + Option + Command + S shortcut for Task Swap. Recovery after the lower screen disconnects remains disabled on Tahoe.
 
 Haven't tested either UX481 model on hardware. The lower EDID comes from the public firmware files. The main screen timing and registry tree used for testing are synthetic.

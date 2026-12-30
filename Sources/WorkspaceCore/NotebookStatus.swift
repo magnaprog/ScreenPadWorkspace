@@ -12,7 +12,7 @@ public enum NotebookStatus {
     public static func current() -> [String] {
         lines(smc: service("AsusSMC"), core: service("DuoLink"), touch: service("DuoLinkTouch"),
               panels: services("VoodooI2CTouchscreenHIDEventDriver", limit: 2))
-            + [batteryStatus(service("AppleSmartBattery"))]
+            + batteryStatus(service("AppleSmartBattery"))
     }
 
     private static func service(_ name: String) -> [String: Any] {
@@ -44,23 +44,39 @@ public enum NotebookStatus {
         return n.boolValue
     }
 
-    private static func number(_ raw: Any?, max: Int) -> Int? {
+    private static func number(_ raw: Any?, min: Int = 0, max: Int) -> Int? {
         guard let n = raw as? NSNumber, CFGetTypeID(n) == CFNumberGetTypeID(),
             ["c", "C", "s", "S", "i", "I", "l", "L", "q", "Q"].contains(String(cString: n.objCType)),
-            let value = Int(n.stringValue), (0...max).contains(value)
+            let value = Int(n.stringValue), (min...max).contains(value)
         else { return nil }
         return value
     }
 
-    static func batteryStatus(_ battery: [String: Any]) -> String {
-        guard let installed = flag(battery["BatteryInstalled"]) else { return "Battery: unknown" }
-        guard installed else { return "Battery: not installed" }
+    static func batteryStatus(_ battery: [String: Any]) -> [String] {
+        guard let installed = flag(battery["BatteryInstalled"]) else { return ["Battery: unknown"] }
+        guard installed else { return ["Battery: not installed"] }
         // Report the last capacity and charging flag, not a charge limit or a trend.
-        guard let full = number(battery["MaxCapacity"], max: 100_000), full > 0,
-            let remaining = number(battery["CurrentCapacity"], max: full)
-        else { return "Battery: capacity unknown" }
+        var capacity = "capacity unknown"
+        if let full = number(battery["MaxCapacity"], max: 100_000), full > 0,
+            let remaining = number(battery["CurrentCapacity"], max: full) {
+            let percent = (remaining * 100 + full / 2) / full
+            capacity = "\(remaining)/\(full) (\(percent)%)"
+        }
         let charging = flag(battery["IsCharging"]).map { $0 ? "on" : "off" } ?? "unknown"
-        return "Battery: \(remaining)/\(full), charging flag: \(charging)"
+        var lines = ["Battery: \(capacity), charging flag: \(charging)"]
+        if let connected = flag(battery["ExternalConnected"]) {
+            var supply = connected ? "connected" : "disconnected"
+            if connected, let capable = flag(battery["ExternalChargeCapable"]) {
+                supply += capable ? ", charge capable" : ", not charge capable"
+            }
+            lines.append("External power: " + supply)
+        }
+        // XNU stores signed mA in a 32-bit OSNumber. The SMBus current field is one signed word.
+        if let raw = number(battery["Amperage"], min: Int(Int16.min), max: Int(UInt32.max)),
+            let current = Int16(exactly: Int32(truncatingIfNeeded: raw)) {
+            lines.append("Reported battery current: \(current) mA")
+        }
+        return lines
     }
 
     private static func panelReports(_ panels: [[String: Any]]) -> [String] {
