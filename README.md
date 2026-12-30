@@ -20,7 +20,11 @@ The script builds `ScreenPadWorkspace-UX481.app` and `NotebookStatus` without in
 
 Pairing requires a CMN14D5 main screen (1920x1080, FB0) and a BOE087F ScreenPad (1920x515, FB1). Placement uses the live desktop coordinates. A main touchscreen is not required. If identification fails, check the actual panel IDs, EDIDs, display classes and framebuffer paths before changing the checks. Do not post a full registry dump.
 
-**Notebook status** and the command above show the last driver reports, not a test of touch delivery, fan duty or charging limits. The UX582 brightness, fan, camera, dedicated swap key and login features below do not apply. Use the optional Control + Option + Command + S shortcut for Task Swap. Recovery after the lower screen disconnects remains disabled on Tahoe.
+**Notebook status** and the command above show the last driver reports. When [AsusSMC 1.5.2](https://github.com/Qonfused/AsusSMC/tree/87bc9228a38ef1b270d87c8f5b9226d53af29019) publishes them, the menu includes Fn Lock, trackpad state and the last accepted charge limit request. These values do not prove touch delivery, fan duty or that charging stopped at the requested level.
+
+For a touch check, open Notebook status before and after using a finger or pen on each screen. [DuoLinkTouch](https://github.com/Qonfused/DuoLink/blob/3e39ccca0662b37e838a40aa0d5dbe1bb84b8d68/src/touch/touchscreen.cpp#L231-L262) publishes the first report and updates the counts every 64 reports. These are reports, not individual taps. The main screen line is optional. The app does not open a HID device or print touch coordinates.
+
+The UX582 brightness, fan, camera, dedicated swap key and login features below do not apply. Use the optional Control + Option + Command + S shortcut for Task Swap. Recovery after the lower screen disconnects remains disabled on Tahoe.
 
 Haven't tested either UX481 model on hardware. The lower EDID comes from the public firmware files. The main screen timing and registry tree used for testing are synthetic.
 
