@@ -12,13 +12,22 @@ enum { spMaxChildren = 32 };
 typedef struct {
     uint32_t vendor, product, height, index, connector;
     const char *location, *displayClass;
-    CFIndex length;
+    CFIndex minLength, maxLength;
 } Panel;
 
+#ifdef UX481
+enum { nativeWidth = 1920, intelDevice = 0x3e9b };
 static const Panel panels[spPanelCount] = {
-    {0x4c83, 0x4143, 2160, 0, 0x0002, "0", "AppleBacklightDisplay", 256},
-    {0x09e5, 0x085f, 1100, 3, 0x0400, "3", "AppleDisplay", 128},
+    {0x0dae, 0x14d5, 1080, 0, 0x0002, "0", "AppleBacklightDisplay", 128, 256},
+    {0x09e5, 0x087f, 515, 1, 0x0400, "1", "AppleDisplay", 128, 128},
 };
+#else
+enum { nativeWidth = 3840, intelDevice = 0x9bc4 };
+static const Panel panels[spPanelCount] = {
+    {0x4c83, 0x4143, 2160, 0, 0x0002, "0", "AppleBacklightDisplay", 256, 256},
+    {0x09e5, 0x085f, 1100, 3, 0x0400, "3", "AppleDisplay", 128, 128},
+};
+#endif
 
 static bool listed(CGDirectDisplayID a, CGDirectDisplayID b, CGDirectDisplayID extra, bool online) {
     // Leave one spare slot to detect truncation. List order can change.
@@ -132,20 +141,21 @@ static bool timing(const UInt8 *t, uint32_t height) {
     unsigned yp = (t[10] >> 4) | ((t[11] & 12u) << 2);
     unsigned xw = t[9] | ((t[11] & 0x30u) << 4);
     unsigned yw = (t[10] & 15u) | ((t[11] & 3u) << 4);
-    return (t[0] || t[1]) && !(t[17] & 0x80) && x == 3840 && y == height &&
+    return (t[0] || t[1]) && !(t[17] & 0x80) && x == nativeWidth && y == height &&
            xw && yw && xp + xw <= xb && yp + yw <= yb;
 }
 
 static bool edid(CFTypeRef value, const Panel *panel) {
     static const UInt8 header[8] = {0, 255, 255, 255, 255, 255, 255, 0};
-    if (!value || CFGetTypeID(value) != CFDataGetTypeID() ||
-        CFDataGetLength((CFDataRef)value) != panel->length) return false;
+    if (!value || CFGetTypeID(value) != CFDataGetTypeID()) return false;
+    CFIndex length = CFDataGetLength((CFDataRef)value);
+    if (length < panel->minLength || length > panel->maxLength || length % 128) return false;
     const UInt8 *p = CFDataGetBytePtr((CFDataRef)value);
-    if (!p || memcmp(p, header, sizeof header) || (1 + p[126]) * 128 != panel->length ||
+    if (!p || memcmp(p, header, sizeof header) || (1 + p[126]) * 128 != length ||
         (256u * p[8] + p[9]) != panel->vendor || (256u * p[11] + p[10]) != panel->product ||
         p[18] != 1 || p[19] > 4 || (p[19] < 4 && !(p[24] & 2)) || !(p[20] & 128) ||
         !timing(p + 54, panel->height)) return false;
-    for (CFIndex block = 0; block < panel->length; block += 128) {
+    for (CFIndex block = 0; block < length; block += 128) {
         if (block && !p[block]) return false;
         unsigned sum = 0;
         for (int i = 0; i < 128; ++i) sum += p[block + i];
@@ -234,7 +244,7 @@ static bool node(io_registry_entry_t entry, unsigned step, const Panel *panel) {
          strncmp(address, location, sizeof address))) return false;
     if (step == spGPU)
         return data(entry, CFSTR("vendor-id"), 4, 0x8086) &&
-               data(entry, CFSTR("device-id"), 4, 0x9bc4) &&
+               data(entry, CFSTR("device-id"), 4, intelDevice) &&
                data(entry, CFSTR("class-code"), 4, 0x030000) &&
                data(entry, CFSTR("built-in"), 1, 0);
     if (step == spFrame)

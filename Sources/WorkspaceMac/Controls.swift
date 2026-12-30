@@ -1,4 +1,6 @@
+#if !UX481
 import FanControls
+#endif
 import SwiftUI
 import WorkspaceCore
 
@@ -26,7 +28,9 @@ struct Controls: View {
                         case .keys: QuickView(model: model)
                         case .reader: ReaderView(model: model)
                         case .touch: TouchToolsView(model: model)
+                        #if !UX481
                         case .fans: FanEditor(pad: model.pad)
+                        #endif
                         case .input: InputView(model: model)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 8)
@@ -132,9 +136,13 @@ private struct RecoveryView: View {
 
     @ViewBuilder private var access: some View {
         Text(model.trusted ? "Accessibility access is on" : "Accessibility access is off").font(.headline)
+        #if UX481
+        Text("The app needs it to move windows, find them by title, and press menu items for Quick Keys.")
+        #else
         Text(
             "The app needs it to move windows, find them by title, press menu items for Quick Keys, notice Fn+F8, F9, F11, and the power button, and start HelloID on the lock screen."
         )
+        #endif
         if !model.trusted {
             Button("Request Accessibility…") {
                 guard model.port.consoleActive else { return }
@@ -224,7 +232,7 @@ private struct InputView: View {
         if !model.conflicts.isEmpty {
             Text("Another app already uses " + model.conflicts.joined(separator: ", ")).foregroundColor(.orange)
         }
-        ForEach(WorkspaceShortcut.allCases, id: \.rawValue) { key in
+        ForEach(WorkspaceShortcut.bindings, id: \.rawValue) { key in
             HStack {
                 Text(key.chord ? "⌃⌥⌘" + key.key : key.key).font(.body.monospaced())
                     .frame(width: 110, alignment: .leading)

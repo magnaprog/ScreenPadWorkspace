@@ -28,7 +28,10 @@ AXError SPWindowNumber(AXUIElementRef window, CGWindowID *number) {
 // Index order matches WorkspaceShortcut. No event tap and no general key listener.
 static const UInt32 keys[] = {
     kVK_UpArrow, kVK_DownArrow, kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3,
-    kVK_ANSI_S, kVK_ANSI_F, kVK_ANSI_R, kVK_ANSI_Z, kVK_ANSI_B, kVK_F18
+    kVK_ANSI_S, kVK_ANSI_F, kVK_ANSI_R, kVK_ANSI_Z, kVK_ANSI_B,
+#ifndef UX481
+    kVK_F18,
+#endif
 };
 enum { count = sizeof(keys) / sizeof(keys[0]), signature = 0x53505753 };
 static EventHotKeyRef refs[count];
@@ -85,8 +88,11 @@ bool SPRegister(uint32_t action, SPActionHandler handler) {
     // Leave old identities retired across unregister, wake, and re-registration.
     const EventHotKeyID key = { signature, ++serial };
     EventHotKeyRef ref = NULL;
+    UInt32 modifiers = controlKey | optionKey | cmdKey;
+#ifndef UX481
     // SSDT-ATKD turns the ASUS Task Swap key into a plain F18 press.
-    const UInt32 modifiers = keys[action] == kVK_F18 ? 0 : controlKey | optionKey | cmdKey;
+    if (keys[action] == kVK_F18) modifiers = 0;
+#endif
     if (RegisterEventHotKey(keys[action], modifiers, key,
                             GetApplicationEventTarget(), 0, &ref) != noErr || !ref) return false;
     refs[action] = ref;

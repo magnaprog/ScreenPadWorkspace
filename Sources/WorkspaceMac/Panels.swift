@@ -1,5 +1,7 @@
 import AppKit
+#if !UX481
 import FanControls
+#endif
 import SwiftUI
 import WorkspaceBridge
 import WorkspaceCore
@@ -286,6 +288,7 @@ extension Coordinator {
 
 @MainActor
 extension Coordinator {
+    #if !UX481
     func showKey(_ key: Int32, _ panel: SPPanel) {
         switch Int(key) {
         case Int(SPKeyFan):
@@ -297,6 +300,7 @@ extension Coordinator {
         default: break
         }
     }
+    #endif
 
     /// The invisible key bar in its place. It stays there, so that its glass is drawn before the first key.
     @discardableResult

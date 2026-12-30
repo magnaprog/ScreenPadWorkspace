@@ -1,5 +1,7 @@
 import AppKit
+#if !UX481
 import FanControls
+#endif
 import SwiftUI
 import WorkspaceBridge
 import WorkspaceCore
@@ -43,7 +45,9 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
     let reader = ReaderWindows()
     let scratch = ScratchWindow()
     let drag = DragController()
+    #if !UX481
     let pad = PadLevel()
+    #endif
     var controls: NSWindow?
     var rail: UtilityPanel?
     var railFade: DispatchWorkItem?
@@ -90,10 +94,12 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
     /// When our bar starts to leave, and when we last asked macOS for its own.
     var keyEnd = Date.distantPast
     var keyAsked = Date.distantPast
+    #if !UX481
     var burstTap: BurstTap?
     var helloUnlock: DispatchWorkItem?
     var helloTimer: Timer?
     var helloHint: UtilityPanel?
+    #endif
     var toastEnd: DispatchWorkItem?
     var groupPoll: DispatchWorkItem?
     var activeLaunch: GroupRun?
@@ -134,11 +140,13 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
     @Published var compact = false
     @Published var hidden = false
     @Published var showTools = false
+    #if !UX481
     /// Nil without the driver or while the ScreenPad is off.
     @Published var padLevel: Int?
     @Published var fanMode: FanMode?
     @Published var fanSpeeds: [Int32] = []
     @Published var showLevel = false
+    #endif
     @Published var target: QuickBinding? {
         didSet { bindingSerial &+= 1 }
     }
@@ -197,6 +205,7 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
         }
         drag.onDrop = { [weak self] action in self?.move(action) }
         drag.onPush = { [weak self] window in self?.titles.leave(window) }
+        #if !UX481
         pad.changed = { [weak self] in
             if $0.level < 0 {
                 self?.padLevel = nil
@@ -214,15 +223,20 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
         restoreCamera()
         watchPasswordDialogs()
         unlockWithHello()
+        #endif
         loadPreferences()
         refresh()
         if KeyOverlay.bar { readyKeys() }
+        #if !UX481
         // The firmware table starts the panel at full brightness on every boot.
         if let saved = UserDefaults.standard.object(forKey: Keys.level) as? Int { pad.set(saved) }
         pad.restore()
         followOLED()
+        #endif
         menuNeedsUpdate(menu)
+        #if !UX481
         resumeTouch()
+        #endif
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -241,7 +255,9 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
         windowRecovery.reset()
         recoveryMenu.clear()
         scratch.close()
+        #if !UX481
         _ = mapTouch(nil)
+        #endif
         SPUnregisterAll()
         drag.stop()
         reader.close()
@@ -297,7 +313,9 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
         case NSWorkspace.sessionDidResignActiveNotification: session.suspend(.user)
         default: return
         }
+        #if !UX481
         helloUnlock?.cancel()
+        #endif
         port.sessionActive = false
         controls?.orderOut(nil)
         scratch.close()
@@ -308,10 +326,14 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
         switch note.name {
         case NSWorkspace.didWakeNotification:
             session.resume(.system)
+            #if !UX481
             restoreCamera()
+            #endif
         case NSWorkspace.screensDidWakeNotification:
             session.resume(.screens)
+            #if !UX481
             unlockWithHello()
+            #endif
         case NSWorkspace.sessionDidBecomeActiveNotification: session.resume(.user)
         default: return
         }
@@ -319,14 +341,18 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
         scratch.close()
         port.sessionActive = session.active
         resetContext()
+        #if !UX481
         resumeTouch()
         followOLED()
+        #endif
     }
 
     @objc func topology(_ notification: Notification) {
         let hadPair = paired
         let displayChange = notification.name == NSApplication.didChangeScreenParametersNotification
+        #if !UX481
         defer { if displayChange { resumeTouch() } }
+        #endif
         // A new desktop or a Dock that moved leaves both displays, and every window on them, where they were.
         if let old = settled, let pair = try? port.context().pair, pair.sameDisplays(as: old) {
             readerRequestExpired = true
@@ -450,7 +476,9 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
 
     func refresh() {
         trusted = port.consoleActive && AX.permitted
+        #if !UX481
         watchBursts()
+        #endif
         do {
             let pair = try port.context().pair
             match = "Both screens are set up"
@@ -463,7 +491,9 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
             match = (error as? WorkspaceFailure)?.guidance ?? "Check display pairing."
         }
         windowRecovery.observe(port, paired: paired)
+        #if !UX481
         _ = mapTouch(try? port.context().pair)
+        #endif
         positionRail()
         updateInputs()
     }

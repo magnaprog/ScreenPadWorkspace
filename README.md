@@ -4,7 +4,26 @@
 
 Brightness needs [PanelFirmware](https://github.com/magnaprog/PanelFirmware) and the fans need [FanControl](https://github.com/magnaprog/FanControl). Both are part of the [UX582 EFI](https://github.com/magnaprog/ASUS-ZenBook-Pro-Duo-15-OLED-UX582-Hackintosh). The rest works without it.
 
-## Install
+## UX481FA and UX481FL (experimental)
+
+This build keeps the window bar, Task Swap, Undo, layouts, Quick Keys, Reader and Scratchpad. Keep the [UX481 EFI](https://github.com/Qonfused/ASUS-ZenBook-Duo-14-UX481-Hackintosh) input drivers and [AsusSMC 1.5.2](https://github.com/Qonfused/AsusSMC/tree/v1.5.2). [DuoLink](https://github.com/Qonfused/DuoLink/blob/v1.1.0/docs/displays-and-dock.md) handles the short panel and [DuoLinkTouch](https://github.com/Qonfused/DuoLink/blob/v1.1.0/docs/input-mapping.md) routes touch. Do not install the UX582 drivers or start PanelRoute.
+
+On an Intel Mac with Xcode and Swift 5.9 or newer, use a new output folder:
+
+```sh
+SCREENPAD_UX481=1 swift test
+bash build.sh --ux481 ./UX481-build
+```
+
+The script builds `ScreenPadWorkspace-UX481.app` without installing it. It refuses an existing output folder. The app uses separate preferences. Open only this copy of Workspace. Use the pairing steps below with the main screen as the primary display.
+
+Pairing requires a CMN14D5 main screen (1920x1080, FB0) and a BOE087F ScreenPad (1920x515, FB1). Placement uses the live desktop coordinates. A main touchscreen is not required. If identification fails, check the actual panel IDs, EDIDs, display classes and framebuffer paths before changing the checks. Do not post a full registry dump.
+
+The UX582 brightness, fan, camera, dedicated swap key and login features below do not apply. Use the optional Control + Option + Command + S shortcut for Task Swap. Recovery after the lower screen disconnects remains disabled on Tahoe.
+
+Haven't tested either UX481 model on hardware. The lower EDID comes from the public firmware files. The main screen timing and registry tree used for testing are synthetic.
+
+## Install on UX582LR
 
 Build both apps with Apple's command line tools:
 
@@ -79,7 +98,7 @@ Choose Quiet, Standard, Performance, Full speed, or Custom. For Custom, drag the
 
 - Dialogs and minimized, hidden, or full-screen windows are never moved, and neither are windows on other monitors.
 - The Touch Bar uses private functions of macOS and can stop working after an update.
-- Tested on macOS 13.7.8 and 26.7.5 on one laptop.
+- The original UX582 build was tested on macOS 13.7.8 and 26.7.5 on one laptop.
 
 ## License and disclaimer
 

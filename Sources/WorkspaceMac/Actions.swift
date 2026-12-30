@@ -4,6 +4,12 @@ import WorkspaceCore
 enum WorkspaceShortcut: UInt32, CaseIterable {
     case up, down, left, center, right, swap, find, recall, undo, bar, swapKey
 
+    #if UX481
+    static let bindings = allCases.filter { $0 != .swapKey }
+    #else
+    static let bindings = allCases
+    #endif
+
     var action: WorkspaceItem {
         switch self {
         case .up: return .up
@@ -144,13 +150,19 @@ enum SectionName: String, CaseIterable, Identifiable {
     case recovery = "Displays"
     case input = "Shortcuts"
     case keys = "Quick Keys"
+    #if !UX481
     case fans = "Fans"
+    #endif
     case navigator = "Find window"
     case groups = "Task Groups"
     case reader = "Reader"
     case touch = "Scratchpad"
 
+    #if UX481
+    static let settings: [SectionName] = [.recovery, .input, .keys]
+    #else
     static let settings: [SectionName] = [.recovery, .input, .keys, .fans]
+    #endif
     static let tools: [SectionName] = [.navigator, .groups, .reader, .touch]
     var id: String { rawValue }
     var icon: String {
@@ -161,7 +173,9 @@ enum SectionName: String, CaseIterable, Identifiable {
         case .keys: return "keyboard"
         case .reader: return "book"
         case .touch: return "pencil.tip"
+        #if !UX481
         case .fans: return "fanblades"
+        #endif
         case .input: return "command"
         }
     }
