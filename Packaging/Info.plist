@@ -9,6 +9,7 @@
     <key>CFBundleIdentifier</key><string>local.screenpad.workspace</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>ScreenPadWorkspace</string>
+    <key>NSHumanReadableCopyright</key><string>Copyright (c) 2026 Kevin Lee.</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
