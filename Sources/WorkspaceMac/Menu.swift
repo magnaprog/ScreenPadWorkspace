@@ -104,6 +104,20 @@ extension Coordinator {
         windowRecovery.observe(port, paired: online)
         installRecovery(in: menu, paired: online)
         #if UX481
+        if online, !SPSecureInput(), SPCanStepScreenPad() {
+            let epoch = port.epoch
+            let brightness = NSMenu(title: "ScreenPad brightness")
+            for brighter in [false, true] {
+                brightness.addItem(ActionItem(brighter ? "Brighter" : "Dimmer") { [weak self] in
+                    guard let self, self.menuEpoch == epoch, (try? self.port.context()) != nil,
+                        self.port.epoch == epoch, !SPSecureInput() else { return }
+                    if !SPStepScreenPad(brighter) {
+                        self.report("ScreenPad brightness didn't change. Check the level in Notebook status.", banner: true)
+                    }
+                })
+            }
+            installSubmenu(brightness, icon: "sun.max", in: menu)
+        }
         if port.consoleActive {
             let status = NSMenu(title: "Notebook status")
             for line in NotebookStatus.current() {

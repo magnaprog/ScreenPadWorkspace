@@ -41,6 +41,9 @@ SPPanel SPReadPanel(void);
 SPPanel SPLastPanel(void);
 /// Accepts 10 through 255, the range Windows uses. Returns true once the firmware reports the new level.
 bool SPSetPadLevel(int level);
+/// UX481 only. AsusSMC handles the request using the same steps as the brightness keys.
+bool SPCanStepScreenPad(void);
+bool SPStepScreenPad(bool brighter);
 bool SPSetFanMode(int mode);
 /// The firmware offers no speeds in between. False hands the fans back to the current mode.
 bool SPSetFanFullSpeed(bool on);

@@ -3,6 +3,37 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <string.h>
 
+#ifdef UX481
+#include <IOKit/IOKitLib.h>
+
+static bool padFlag(io_service_t service, CFStringRef key) {
+    CFTypeRef value = IORegistryEntryCreateCFProperty(service, key, NULL, 0);
+    bool enabled = value == kCFBooleanTrue;
+    if (value) CFRelease(value);
+    return enabled;
+}
+
+static bool padStep(CFBooleanRef direction) {
+    io_iterator_t iterator = 0;
+    CFMutableDictionaryRef match = IOServiceMatching("AsusSMC");
+    if (!match || IOServiceGetMatchingServices(kIOMainPortDefault, match, &iterator) != KERN_SUCCESS) return false;
+    io_service_t service = IOIteratorNext(iterator);
+    io_service_t extra = service ? IOIteratorNext(iterator) : 0;
+    bool ok = service && !extra && IOIteratorIsValid(iterator)
+        && padFlag(service, CFSTR("ScreenPadStepSupported")) && padFlag(service, CFSTR("ScreenPadEnabled"));
+    if (ok && direction) {
+        ok = IORegistryEntrySetCFProperty(service, CFSTR("ScreenPadBrightnessUp"), direction) == KERN_SUCCESS;
+    }
+    if (extra) IOObjectRelease(extra);
+    if (service) IOObjectRelease(service);
+    IOObjectRelease(iterator);
+    return ok;
+}
+
+bool SPCanStepScreenPad(void) { return padStep(NULL); }
+bool SPStepScreenPad(bool brighter) { return padStep(brighter ? kCFBooleanTrue : kCFBooleanFalse); }
+#endif
+
 bool SPDisplayBytes(uint32_t display, uint8_t *out, uint32_t capacity) {
     if (!display || !out || capacity != sizeof(CFUUIDBytes)) return false;
     CFUUIDRef key = CGDisplayCreateUUIDFromDisplayID(display);
