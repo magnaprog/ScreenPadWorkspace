@@ -39,6 +39,9 @@ bundle() { # name of the app, program, Info.plist, icon
 }
 if [[ $SCREENPAD_UX481 == 1 ]]; then
     bundle ScreenPadWorkspace-UX481 ScreenPadWorkspace Packaging/Info.plist Workspace
+    xcrun swift build "${options[@]}" --product NotebookStatus
+    cp "$(xcrun swift build "${options[@]}" --show-bin-path)/NotebookStatus" "$out/NotebookStatus"
+    codesign --force --sign - "$out/NotebookStatus"
 else
     bundle ScreenPadWorkspace ScreenPadWorkspace Packaging/Info.plist Workspace
     bundle 'Fan Control' FanControl Packaging/FanControl.plist FanControl

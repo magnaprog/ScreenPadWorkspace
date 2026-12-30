@@ -103,7 +103,15 @@ extension Coordinator {
         if online || port.binding == nil { insert(.rescue, into: menu, available: enabled) }
         windowRecovery.observe(port, paired: online)
         installRecovery(in: menu, paired: online)
-        #if !UX481
+        #if UX481
+        if port.consoleActive {
+            let status = NSMenu(title: "Notebook status")
+            for line in NotebookStatus.current() {
+                status.addItem(withTitle: line, action: nil, keyEquivalent: "")
+            }
+            installSubmenu(status, icon: "laptopcomputer", in: menu)
+        }
+        #else
         installTouchOptions(in: menu, online: online)
         #endif
         insert(.settings, into: menu)

@@ -6,7 +6,7 @@ let swiftProfile: [SwiftSetting] = ux481 ? [.define("UX481")] : []
 let cProfile: [CSetting] = ux481 ? [.define("UX481")] : []
 var products: [Product] = []
 var targets: [Target] = [
-    .target(name: "WorkspaceCore", swiftSettings: swiftProfile),
+    .target(name: "WorkspaceCore", exclude: ux481 ? [] : ["NotebookStatus.swift"], swiftSettings: swiftProfile),
     .testTarget(name: ux481 ? "UX481Tests" : "UX582Tests", dependencies: ["WorkspaceCore"]),
 ]
 
@@ -30,7 +30,10 @@ targets += [
         exclude: ux481 ? ["HelloID.swift", "TouchOptions.swift"] : [], swiftSettings: swiftProfile),
     .executableTarget(name: "ScreenPadWorkspace", dependencies: ["WorkspaceMac"]),
 ]
-if !ux481 {
+if ux481 {
+    products.append(.executable(name: "NotebookStatus", targets: ["NotebookStatus"]))
+    targets.append(.executableTarget(name: "NotebookStatus", dependencies: ["WorkspaceCore"]))
+} else {
     products.append(.executable(name: "FanControl", targets: ["FanControl"]))
     targets += [
         .target(name: "FanControls", dependencies: ["WorkspaceCore", "WorkspaceBridge"]),
