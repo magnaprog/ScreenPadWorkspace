@@ -1,0 +1,103 @@
+// Copyright (c) 2026 Kevin Lee. Licensed under the GNU GPL v3. See LICENSE.
+
+import CoreFoundation
+import Foundation
+#if os(macOS)
+import IOKit
+#endif
+
+/// Last values published by the UX481 drivers, not direct measurements of hardware state.
+public enum NotebookStatus {
+    #if os(macOS)
+    public static func current() -> [String] {
+        lines(smc: service("AsusSMC"), core: service("DuoLink"), touch: service("DuoLinkTouch"))
+            + [batteryStatus(service("AppleSmartBattery"))]
+    }
+
+    private static func service(_ name: String) -> [String: Any] {
+        var iterator: io_iterator_t = 0
+        guard let match = IOServiceMatching(name),
+            IOServiceGetMatchingServices(kIOMainPortDefault, match, &iterator) == KERN_SUCCESS
+        else { return [:] }
+        defer { IOObjectRelease(iterator) }
+        let entry = IOIteratorNext(iterator)
+        guard entry != 0 else { return [:] }
+        defer { IOObjectRelease(entry) }
+        let extra = IOIteratorNext(iterator)
+        if extra != 0 {
+            IOObjectRelease(extra)
+            return [:]
+        }
+        var values: Unmanaged<CFMutableDictionary>?
+        guard IORegistryEntryCreateCFProperties(entry, &values, nil, 0) == KERN_SUCCESS,
+            let properties = values?.takeRetainedValue() as? [String: Any], IOIteratorIsValid(iterator) != 0
+        else { return [:] }
+        return properties
+    }
+    #endif
+
+    private static func flag(_ value: Any?) -> Bool? {
+        guard let n = value as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() else { return nil }
+        return n.boolValue
+    }
+
+    private static func number(_ raw: Any?, max: Int) -> Int? {
+        guard let n = raw as? NSNumber, CFGetTypeID(n) == CFNumberGetTypeID(),
+            ["c", "C", "s", "S", "i", "I", "l", "L", "q", "Q"].contains(String(cString: n.objCType)),
+            let value = Int(n.stringValue), (0...max).contains(value)
+        else { return nil }
+        return value
+    }
+
+    static func batteryStatus(_ battery: [String: Any]) -> String {
+        guard let installed = flag(battery["BatteryInstalled"]) else { return "Battery: unknown" }
+        guard installed else { return "Battery: not installed" }
+        // Report the last capacity and charging flag, not a charge limit or a trend.
+        guard let full = number(battery["MaxCapacity"], max: 100_000), full > 0,
+            let remaining = number(battery["CurrentCapacity"], max: full)
+        else { return "Battery: capacity unknown" }
+        let charging = flag(battery["IsCharging"]).map { $0 ? "on" : "off" } ?? "unknown"
+        return "Battery: \(remaining)/\(full), charging flag: \(charging)"
+    }
+
+    static func lines(smc: [String: Any], core: [String: Any], touch: [String: Any]) -> [String] {
+        var result: [String] = []
+        if smc["AsusSMC-Version"] as? String == "1.5.2" {
+            if flag(smc["ScreenPadSupported"]) == true, let on = flag(smc["ScreenPadEnabled"]) {
+                let level = number(smc["ScreenPadBrightness"], max: 255).map { "\($0)/255" } ?? "unknown"
+                result.append(on ? "ScreenPad: on, brightness \(level)" : "ScreenPad: off")
+            } else {
+                result.append("ScreenPad: unknown")
+            }
+            if flag(smc["FanECReady"]) == false {
+                result.append("Fan controller: not ready")
+            } else if flag(smc["FanControlSupported"]) == true, let mode = number(smc["FanMode"], max: 1) {
+                result.append("Last fan request: " + (mode == 0 ? "Automatic" : "Full Speed"))
+            } else {
+                result.append("Last fan request: unknown")
+            }
+            if smc["FanSpeedMethod"] as? String == "RTAH", let count = number(smc["FanCount"], max: 2), count > 0 {
+                for index in 0..<count {
+                    let rpm = number(smc["Fan\(index)RPM"], max: 0x3fff).map { "\($0) RPM" } ?? "unknown"
+                    result.append("Fan \(index + 1): \(rpm)")
+                }
+            } else {
+                result.append("Raw fan readings: unavailable")
+            }
+        } else {
+            result.append("AsusSMC 1.5.2: missing, ambiguous or different version")
+        }
+
+        guard core["VersionInfo"] as? String == "1.1.0", touch["VersionInfo"] as? String == "1.1.0" else {
+            return result + ["DuoLink 1.1.0: missing or mismatched pair"]
+        }
+        let ready = core["StockInputVersion"] as? String == "2.9.1 RELEASE"
+            && core["InputCoreStatus"] as? String == "stock-core-ready"
+            && core["TouchRouteStatus"] as? String == "stock-HID-ready"
+            && flag(core["TouchRoutesReady"]) == true && flag(core["TouchCallbacksRegistered"]) == true
+            && touch["TouchMappingBackend"] as? String == "stock-native-routes"
+            && flag(touch["CallbacksRegistered"]) == true && touch["NotificationStatus"] as? String == "registered"
+            && flag(touch["TouchscreenNotifierRegistered"]) == true && flag(touch["TouchpadNotifierRegistered"]) == true
+        return result + [ready ? "DuoLink: input hooks registered" : "DuoLink: input hooks not confirmed"]
+    }
+}

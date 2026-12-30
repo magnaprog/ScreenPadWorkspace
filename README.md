@@ -13,13 +13,14 @@ On an Intel Mac with Xcode and Swift 5.9 or newer, use a new output folder:
 ```sh
 SCREENPAD_UX481=1 swift test
 bash build.sh --ux481 ./UX481-build
+./UX481-build/NotebookStatus
 ```
 
-The script builds `ScreenPadWorkspace-UX481.app` without installing it. It refuses an existing output folder. The app uses separate preferences. Open only this copy of Workspace. Use the pairing steps below with the main screen as the primary display.
+The script builds `ScreenPadWorkspace-UX481.app` and `NotebookStatus` without installing them. It refuses an existing output folder. The app uses separate preferences. Open only this copy of Workspace. Use the pairing steps below with the main screen as the primary display.
 
 Pairing requires a CMN14D5 main screen (1920x1080, FB0) and a BOE087F ScreenPad (1920x515, FB1). Placement uses the live desktop coordinates. A main touchscreen is not required. If identification fails, check the actual panel IDs, EDIDs, display classes and framebuffer paths before changing the checks. Do not post a full registry dump.
 
-The UX582 brightness, fan, camera, dedicated swap key and login features below do not apply. Use the optional Control + Option + Command + S shortcut for Task Swap. Recovery after the lower screen disconnects remains disabled on Tahoe.
+**Notebook status** and the command above show the last driver reports, not a test of touch delivery, fan duty or charging limits. The UX582 brightness, fan, camera, dedicated swap key and login features below do not apply. Use the optional Control + Option + Command + S shortcut for Task Swap. Recovery after the lower screen disconnects remains disabled on Tahoe.
 
 Haven't tested either UX481 model on hardware. The lower EDID comes from the public firmware files. The main screen timing and registry tree used for testing are synthetic.
 

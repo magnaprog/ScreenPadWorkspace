@@ -105,4 +105,49 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(rows[0].visible.contains(frame))
         XCTAssertThrowsError(try lost.destination(for: Rect(0, 0, 600, 300)))
     }
+
+    func testBatterySnapshot() {
+        var sample: [String: Any] = ["BatteryInstalled": true, "CurrentCapacity": 64013,
+                                     "MaxCapacity": 80000, "IsCharging": false]
+        func report() -> String { NotebookStatus.batteryStatus(sample) }
+        XCTAssertEqual(report(), "Battery: 64013/80000, charging flag: off")
+        sample["IsCharging"] = 1
+        XCTAssertEqual(report(), "Battery: 64013/80000, charging flag: unknown")
+        for invalid in [false, -1, 80001, UInt64.max, 80.0, "80"] as [Any] {
+            sample["CurrentCapacity"] = invalid
+            XCTAssertEqual(report(), "Battery: capacity unknown")
+        }
+        sample["CurrentCapacity"] = 0
+        sample["MaxCapacity"] = 0
+        XCTAssertEqual(report(), "Battery: capacity unknown")
+        sample["BatteryInstalled"] = false
+        XCTAssertEqual(report(), "Battery: not installed")
+        XCTAssertEqual(NotebookStatus.batteryStatus([:]), "Battery: unknown")
+    }
+
+    func testDriverStatus() {
+        var smc: [String: Any] = ["AsusSMC-Version": "1.5.2", "FanCount": 2, "FanSpeedMethod": "RTAH",
+            "FanMode": 1, "FanControlSupported": true, "Fan0RPM": 0, "Fan1RPM": 3650,
+            "ScreenPadSupported": true, "ScreenPadEnabled": true, "ScreenPadBrightness": 0]
+        let core: [String: Any] = ["VersionInfo": "1.1.0", "StockInputVersion": "2.9.1 RELEASE",
+            "InputCoreStatus": "stock-core-ready", "TouchRouteStatus": "stock-HID-ready",
+            "TouchRoutesReady": true, "TouchCallbacksRegistered": true]
+        var touch: [String: Any] = ["VersionInfo": "1.1.0", "TouchMappingBackend": "stock-native-routes",
+            "CallbacksRegistered": true, "NotificationStatus": "registered",
+            "TouchscreenNotifierRegistered": true, "TouchpadNotifierRegistered": true]
+        func report() -> [String] { NotebookStatus.lines(smc: smc, core: core, touch: touch) }
+        XCTAssertEqual(report(), ["ScreenPad: on, brightness 0/255", "Last fan request: Full Speed",
+                                  "Fan 1: 0 RPM", "Fan 2: 3650 RPM", "DuoLink: input hooks registered"])
+        smc["ScreenPadEnabled"] = false
+        smc["FanECReady"] = false
+        smc["Fan0RPM"] = true
+        smc["Fan1RPM"] = 0xffff
+        touch["CallbacksRegistered"] = 1
+        XCTAssertEqual(report(), ["ScreenPad: off", "Fan controller: not ready", "Fan 1: unknown",
+                                  "Fan 2: unknown", "DuoLink: input hooks not confirmed"])
+        smc["AsusSMC-Version"] = "1.5.1"
+        touch["VersionInfo"] = "1.0.0"
+        XCTAssertEqual(report(), ["AsusSMC 1.5.2: missing, ambiguous or different version",
+                                  "DuoLink 1.1.0: missing or mismatched pair"])
+    }
 }
