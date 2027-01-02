@@ -1,5 +1,7 @@
 import AppKit
+#if !UX481
 import FanControls
+#endif
 import SwiftUI
 import WorkspaceCore
 
@@ -15,8 +17,10 @@ struct Rail: View {
             if model.compact { strip } else { card }
         }
         .transaction { if reduceMotion { $0.disablesAnimations = true } }
+        #if !UX481
         // The bar is rebuilt after wake and display changes.
         .onAppear { model.pad.refresh() }
+        #endif
     }
 
     /// One row along the whole edge, as thin as the menu bar.
@@ -48,6 +52,7 @@ struct Rail: View {
                 .frame(maxWidth: TouchBarView.size.width).padding(.horizontal, 8)
             Spacer(minLength: 0)
         }
+        #if !UX481
         if let level = model.padLevel {
             if vertical {
                 tool("Brighter", icon: "sun.max") { model.stepPad(by: 26) }
@@ -60,6 +65,7 @@ struct Rail: View {
             menu(mode.label, icon: mode.icon, label: "Fans, \(mode.label)", model.fanMenu)
                 .help("Fans: \(mode.label)")
         }
+        #endif
         item(.compact)
     }
 
@@ -166,6 +172,9 @@ struct Rail: View {
             item(.down)
             item(.swap)
             divider
+            #if UX481
+            windowRow
+            #else
             if model.padLevel != nil || model.fanMode != nil {
                 tool("Controls", icon: "switch.2", active: model.showLevel) {
                     model.showLevel.toggle()
@@ -175,19 +184,31 @@ struct Rail: View {
             if model.showLevel {
                 // Five fan buttons, and a slider about as long as the one on the strip.
                 PanelControls(model: model, vertical: vertical).frame(maxWidth: vertical ? nil : 714)
-            } else if vertical {
-                windowTools
             } else {
-                Fitted(axis: .horizontal) { HStack(spacing: 4) { windowTools } }
+                windowRow
             }
+            #endif
             tool(layoutTools ? "Windows" : "Layouts", icon: layoutTools ? "macwindow" : "rectangle.split.2x1") {
+                #if UX481
+                layoutTools.toggle()
+                #else
                 if model.showLevel { model.showLevel = false } else { layoutTools.toggle() }
+                #endif
             }
             item(.quick)
             if !vertical {
                 divider
                 item(.compact)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var windowRow: some View {
+        if vertical {
+            windowTools
+        } else {
+            Fitted(axis: .horizontal) { HStack(spacing: 4) { windowTools } }
         }
     }
 
@@ -332,6 +353,7 @@ struct RailButton: ButtonStyle {
     }
 }
 
+#if !UX481
 /// ScreenPad brightness and the fan modes the firmware offers. The laptop's own controller keeps running the fans.
 private struct PanelControls: View {
     @ObservedObject var model: Coordinator
@@ -392,6 +414,7 @@ private struct PanelControls: View {
         .accessibilityLabel(title)
     }
 }
+#endif
 
 @MainActor
 private func tile(_ icon: String, _ title: String, _ detail: String? = nil, zone: Zone? = nil) -> some View {
@@ -408,6 +431,7 @@ private func tile(_ icon: String, _ title: String, _ detail: String? = nil, zone
     .frame(width: Tile.width, height: Tile.height).contentShape(Rectangle())
 }
 
+#if !UX481
 private func percent(_ level: Int) -> String { "\(Int((Double(level) / 255 * 100).rounded()))%" }
 
 private struct LevelSlider: View {
@@ -436,6 +460,7 @@ private struct LevelSlider: View {
         }
     }
 }
+#endif
 
 private struct StepDial: View {
     let mode: Dial

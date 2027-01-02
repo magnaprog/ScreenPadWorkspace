@@ -3,6 +3,7 @@ import SwiftUI
 import WorkspaceBridge
 import WorkspaceCore
 
+#if !UX481
 /// Watches for the shortcuts the firmware types for Fn+F8, F9 and F11, and for the power button. It runs on its
 /// own thread, so a busy app never delays typing.
 final class BurstTap: Thread {
@@ -109,6 +110,7 @@ final class BurstTap: Thread {
         pending = nil
     }
 }
+#endif
 
 /// The blurred, see-through panel macOS puts behind its own volume and brightness indicators.
 /// SwiftUI materials only blur what is inside the same window.
@@ -137,6 +139,7 @@ struct Glass: NSViewRepresentable {
     func updateNSView(_ view: NSVisualEffectView, context: NSViewRepresentableContext<Glass>) {}
 }
 
+#if !UX481
 @MainActor
 extension Coordinator {
     private static let camera = DispatchQueue(label: "ScreenPadWorkspace.camera")
@@ -219,3 +222,4 @@ extension Coordinator {
         }
     }
 }
+#endif

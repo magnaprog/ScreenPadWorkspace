@@ -1,5 +1,7 @@
 import AppKit
+#if !UX481
 import FanControls
+#endif
 import SwiftUI
 import WorkspaceBridge
 import WorkspaceCore
@@ -141,6 +143,7 @@ extension Coordinator {
         if shown != (touchBar != nil) { touchBar = shown ? .attach() : nil }
     }
 
+    #if !UX481
     // MARK: Brightness and fans
 
     func stepPad(by change: Int) {
@@ -177,6 +180,7 @@ extension Coordinator {
         menu.addItem(ActionItem("Fan curve…") { [weak self] in self?.showControls(.fans) })
         return menu
     }
+    #endif
 
     // MARK: Task groups
 
@@ -221,7 +225,9 @@ extension Coordinator {
 
     func installBarOptions(in menu: NSMenu) {
         installSubmenu(barMenu(), icon: "menubar.dock.rectangle", in: menu)
+        #if !UX481
         if fanMode != nil { installSubmenu(fanMenu(), icon: SectionName.fans.icon, in: menu) }
+        #endif
     }
 
     /// The menu of the icon on the bar, also found under Bar in the menu bar.
@@ -270,6 +276,7 @@ extension Coordinator {
                     self.wakeRail()
                 })
         }
+        #if !UX481
         if let level = padLevel {
             menu.addItem(.separator())
             menu.addItem(
@@ -279,6 +286,7 @@ extension Coordinator {
                     self.keepLevel(level)
                 })
         }
+        #endif
         menu.addItem(.separator())
         menu.addItem(ActionItem("Settings…") { [weak self] in self?.showControls(.recovery) })
         menu.addItem(ActionItem(hidden ? "Show bar" : "Hide bar") { [weak self] in self?.choose(.bar) })

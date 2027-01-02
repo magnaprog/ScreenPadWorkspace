@@ -10,8 +10,13 @@ public struct DisplayIdentity: Equatable, Hashable, Codable {
         self.vendor = vendor
         self.product = product
     }
-    fileprivate var isOLED: Bool { vendor == 0x4c83 && product == 0x4143 }
+    #if UX481
+    fileprivate var isMainPanel: Bool { vendor == 0x0dae && product == 0x14d5 }
+    fileprivate var isScreenPad: Bool { vendor == 0x09e5 && product == 0x087f }
+    #else
+    fileprivate var isMainPanel: Bool { vendor == 0x4c83 && product == 0x4143 }
     fileprivate var isScreenPad: Bool { vendor == 0x09e5 && product == 0x085f }
+    #endif
 
     var usable: Bool {
         (1...128).contains(key.utf8.count) && vendor > 0 && product > 0
@@ -69,7 +74,7 @@ extension Display {
             current.allSatisfy({ online.contains($0.identity) && !$0.mirrored }),
             current.filter(\.primary).count == 1, current.filter(\.builtIn).count == 1,
             let top = current.first(where: { $0.primary }), top.builtIn, top.rotation == 0,
-            top.identity.isOLED, online.filter(\.isOLED).count == 1,
+            top.identity.isMainPanel, online.filter(\.isMainPanel).count == 1,
             online.filter(\.isScreenPad).count == 1,
             let index = current.firstIndex(where: { $0.identity.isScreenPad }), current[index].rotation == 0,
             try confirm(top.identity, current[index].identity)
@@ -119,10 +124,16 @@ public struct Pairing: Equatable, Codable {
         let top = try match(upper)
         let pad = try match(lower)
         guard top.builtIn, top.integratedRoute == nil else { throw WorkspaceFailure.externalDisplay }
+        #if UX481
+        // A second built-in flag alone does not prove this is the UX481 ScreenPad.
+        guard !pad.builtIn, pad.integratedRoute?.matches(displays) == true
+        else { throw WorkspaceFailure.externalDisplay }
+        #else
         if !pad.builtIn || pad.integratedRoute != nil {
             guard !pad.builtIn, pad.integratedRoute?.matches(displays) == true
             else { throw WorkspaceFailure.externalDisplay }
         }
+        #endif
         let a = top.frame
         let b = pad.frame
         guard top.primary, !pad.primary, (1.6...2.0).contains(a.width / a.height),

@@ -58,7 +58,7 @@ extension Coordinator {
             let item = NSMenuItem(
                 title: action == .bar && hidden ? "Show bar" : action.title, action: #selector(didSelect(_:)),
                 keyEquivalent: "")
-            if let shortcut = WorkspaceShortcut.allCases.first(where: { $0.action == action }),
+            if let shortcut = WorkspaceShortcut.bindings.first(where: { $0.action == action }),
                 chords, enabled, !conflicts.contains(shortcut.key)
             {
                 item.keyEquivalent = shortcut.menuKey
@@ -103,7 +103,9 @@ extension Coordinator {
         if online || port.binding == nil { insert(.rescue, into: menu, available: enabled) }
         windowRecovery.observe(port, paired: online)
         installRecovery(in: menu, paired: online)
+        #if !UX481
         installTouchOptions(in: menu, online: online)
+        #endif
         insert(.settings, into: menu)
         insert(.quit, into: menu)
     }
@@ -253,7 +255,7 @@ extension Coordinator {
         conflicts = []
         drag.stop()
         guard paired, trusted, port.consoleActive else { return }
-        for key in WorkspaceShortcut.allCases where chords || !key.chord {
+        for key in WorkspaceShortcut.bindings where chords || !key.chord {
             if !SPRegister(
                 key.rawValue,
                 { code, registration in
