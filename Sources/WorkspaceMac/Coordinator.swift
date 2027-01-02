@@ -211,6 +211,7 @@ final class Coordinator: NSObject, ObservableObject, NSApplicationDelegate, NSMe
         _ = SPWatchKeys { key in
             Task { @MainActor in Coordinator.live?.firmwareKey(key) }
         }
+        _ = SPSleepWithLid()
         restoreCamera()
         watchPasswordDialogs()
         unlockWithHello()

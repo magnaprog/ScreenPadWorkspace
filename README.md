@@ -73,6 +73,7 @@ Choose Quiet, Standard, Performance, Full speed, or Custom. For Custom, drag the
 - **Quick Keys** presses menu commands of the app in front. It only knows English menus.
 - **Reader** shows one text file across both screens.
 - **Scratchpad** is a page to draw on. Closing it erases the drawing.
+- When the lid closes, the app puts the laptop to sleep. On its own, macOS first waits 15 seconds, because the ScreenPad loses its signal with the lid. With another monitor connected, or while a program keeps the Mac awake, macOS decides.
 - If [HelloID](https://github.com/magnaprog/HelloID) is on, the app starts it on the lock screen after the screens wake.
 
 ## Limits

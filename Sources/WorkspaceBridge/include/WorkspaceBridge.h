@@ -70,6 +70,10 @@ double SPReadOLED(void);
 /// have come back as another object.
 bool SPWatchOLED(void (*changed)(void));
 
+/// Sleep as soon as the lid closes. The ScreenPad loses its signal with the lid, and after a lost display macOS ignores
+/// the lid for 15 seconds. Call once.
+bool SPSleepWithLid(void);
+
 /// Seconds since any keyboard, pointer, or touch input. A finger at rest counts as input.
 double SPSecondsSinceInput(void);
 
