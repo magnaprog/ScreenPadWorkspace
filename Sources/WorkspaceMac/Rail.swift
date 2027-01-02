@@ -70,7 +70,7 @@ struct Rail: View {
         }
     }
 
-    /// The app's own icon. A click opens the bar's menu, a drag moves the bar.
+    /// The app's own icon. A click opens the bar's menu, a long press and a drag move the bar.
     private func handle(width: Double, height: Double) -> some View {
         Button {
         } label: {
@@ -79,7 +79,7 @@ struct Rail: View {
         .buttonStyle(RailButton())
         .accessibilityHidden(true)
         .overlay(BarHandle(model: model, label: "Bar", menu: model.barMenu))
-        .help("Click for the bar's menu. Drag to move the bar.")
+        .help("Click for the bar's menu. Hold for 1.5 seconds, then drag to move the bar.")
     }
 
     private var card: some View {

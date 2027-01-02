@@ -22,7 +22,7 @@ Both apps go to the Applications folder. If you built them yourself before, dele
 
 ## The bar
 
-It sits on any edge of the ScreenPad. Drag its icon to move it, or click the icon for its menu:
+It sits on any edge of the ScreenPad. Hold its icon for 1.5 seconds and drag it to another edge, or click the icon for its menu:
 
 - **Full bar** has every tool, and **Thin strip** the most used ones in one row. **Touch Bar** adds the macOS [Touch Bar](#touch-bar) of the app in front.
 - **Always show**, **Fade when idle**, or **Hide when idle** decides what happens after five seconds without use.

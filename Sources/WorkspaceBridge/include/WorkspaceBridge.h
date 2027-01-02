@@ -7,6 +7,9 @@
 
 /// The number WindowServer lists this window under. Accessibility has no public call for it.
 AXError SPWindowNumber(AXUIElementRef window, CGWindowID *number);
+
+/// Whether the driver of the touchscreens sent this event. It looks like one of a mouse.
+bool SPFromTouchscreen(CGEventRef event);
 #endif
 
 /// Copy an opaque local display key. Never log it.
@@ -66,6 +69,9 @@ double SPReadOLED(void);
 /// Call back on the main thread at every change of it, several times during a fade. Call again whenever the panel may
 /// have come back as another object.
 bool SPWatchOLED(void (*changed)(void));
+
+/// Seconds since any keyboard, pointer, or touch input. A finger at rest counts as input.
+double SPSecondsSinceInput(void);
 
 /// Tell the touchscreen driver which part of the desktop, in points, its panel covers. Zero size turns this off.
 /// Returns false when the installed driver has no such setting.

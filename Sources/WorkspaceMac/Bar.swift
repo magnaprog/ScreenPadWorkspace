@@ -94,8 +94,8 @@ extension Coordinator {
     }
 
     private func restRail() {
-        // A finger may rest on the slider, and VoiceOver would lose its place.
-        guard NSEvent.pressedMouseButtons == 0, !NSWorkspace.shared.isVoiceOverEnabled else { return wakeRail() }
+        // A finger may rest on the slider or carry the bar, and VoiceOver would lose its place.
+        guard NSEvent.pressedMouseButtons == 0, railSlot == nil, !NSWorkspace.shared.isVoiceOverEnabled else { return wakeRail() }
         if barIdle == .hide {
             tucked = true
             return positionRail()
@@ -107,6 +107,13 @@ extension Coordinator {
     }
 
     // MARK: Dragging
+
+    /// Show that the bar is picked up: outline its place until the pointer moves.
+    func liftRail() {
+        guard let rail else { return }
+        railSlot = .outline(at: rail.frame)
+        rail.orderFrontRegardless()
+    }
 
     /// Move the bar with the pointer and outline the edge it would take.
     func dragRail(by offset: CGSize) {
@@ -330,7 +337,7 @@ struct BarTab: View {
     }
 }
 
-/// Opens a menu on a click and moves the bar on a drag. SwiftUI can follow neither the pointer while its own
+/// Opens a menu on a click and moves the bar after a long press. SwiftUI can follow neither the pointer while its own
 /// window moves nor open a menu that already exists.
 struct BarHandle: NSViewRepresentable {
     // The app's own Coordinator and Context types would otherwise be taken for SwiftUI's.
@@ -345,37 +352,78 @@ struct BarHandle: NSViewRepresentable {
 
     final class Handle: NSView {
         fileprivate var settings: BarHandle?
-        private var last: CGPoint?
-        private var moving = false
+        private var press: BarPress?
+        private var clock: Timer?
+        /// Takes the click that a finger sends when it lifts.
+        private var lift: Any?
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-        override func mouseDown(with event: NSEvent) {
-            last = NSEvent.mouseLocation
-            moving = false
+        override func mouseDown(with event: NSEvent) { begin(at: event.timestamp) }
+
+        override func mouseUp(with event: NSEvent) { end(click: holds(event.locationInWindow)) }
+
+        /// A finger that rests for half a second sends a right click that is over at once. After that it sends nothing
+        /// until it moves away, and a click when it lifts there.
+        override func rightMouseDown(with event: NSEvent) {
+            guard press?.held != true else { return end(click: false) }
+            guard settings?.movable == true, let sent = event.cgEvent, SPFromTouchscreen(sent) else { return open() }
+            begin(at: event.timestamp - 0.5)
+            lift = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+                guard let self else { return event }
+                self.end(click: false)
+                return nil
+            }
         }
 
-        override func mouseDragged(with event: NSEvent) {
-            guard let settings, settings.movable, let last else { return }
-            let point = NSEvent.mouseLocation
-            // A finger never lands perfectly still.
-            guard moving || hypot(point.x - last.x, point.y - last.y) > 8 else { return }
-            moving = true
-            settings.model.dragRail(by: CGSize(width: point.x - last.x, height: point.y - last.y))
-            self.last = point
+        private var pointer: Point { Point(NSEvent.mouseLocation.x, NSEvent.mouseLocation.y) }
+
+        private func holds(_ point: CGPoint) -> Bool { bounds.contains(convert(point, from: nil)) }
+
+        private func begin(at time: TimeInterval) {
+            end(click: false)
+            press = BarPress(at: pointer, time: time)
+            guard settings?.movable == true else { return }
+            // The timer keeps this view until stop(), also when the bar goes away under the finger.
+            clock = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { _ in
+                MainActor.assumeIsolated { self.follow() }
+            }
         }
 
-        override func mouseUp(with event: NSEvent) {
-            guard last != nil else { return }
-            last = nil
-            if moving {
+        private func follow() {
+            guard let model = settings?.model, let window, window.isVisible else { return stop() }
+            if lift != nil {
+                // macOS updates this four times a second while a finger rests.
+                if SPSecondsSinceInput() > 0.4 { return end(click: holds(window.mouseLocationOutsideOfEventStream)) }
+            } else if NSEvent.pressedMouseButtons == 0 {
+                // The release itself ends a short press, or the menu would get it.
+                if press?.held == true { end(click: false) } else { clock?.invalidate() }
+                return
+            }
+            let way = press?.follow(pointer, at: ProcessInfo.processInfo.systemUptime)
+            if press?.held == true, model.railSlot == nil { model.liftRail() }
+            if let way { model.dragRail(by: CGSize(width: way.width, height: way.height)) }
+        }
+
+        private func end(click: Bool) {
+            guard let press else { return }
+            stop()
+            if press.moved {
                 settings?.model.dropRail()
-            } else if bounds.contains(convert(event.locationInWindow, from: nil)) {
+            } else if press.held {
+                settings?.model.railSlot = nil
+            } else if click {
                 open()
             }
         }
 
-        override func rightMouseDown(with event: NSEvent) { open() }
+        private func stop() {
+            clock?.invalidate()
+            if let lift { NSEvent.removeMonitor(lift) }
+            clock = nil
+            lift = nil
+            press = nil
+        }
 
         private func open() {
             guard let settings, let menu = settings.menu?() else { return }
