@@ -134,6 +134,8 @@ extension Coordinator {
         // A bar built anew on every change of desktop flashes.
         if let rail, rail.frame == frame { return }
         rail?.orderOut(nil)
+        // SwiftUI may update it once more, and it would take the Touch Bar back.
+        rail?.contentView = nil
         rail = nil
         guard let frame else { return }
         let panel =
